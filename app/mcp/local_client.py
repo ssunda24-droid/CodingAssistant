@@ -34,18 +34,20 @@ async def _call_server(
                 arguments=arguments,
             )
 
-            text_parts = [
-                item.text
-                for item in result.content
-                if hasattr(item, "text")
-            ]
+    text_parts = [
+        item.text
+        for item in result.content
+        if hasattr(item, "text")
+    ]
 
-            output = "\n".join(text_parts)
+    output = "\n".join(text_parts)
 
-            if getattr(result, "isError", False):
-                raise RuntimeError(output or f"{tool_name} failed")
+    # Raise only after the session has closed. Raising inside it gets the
+    # error wrapped in an ExceptionGroup whose message hides this one.
+    if result.is_error:
+        raise RuntimeError(output or f"{tool_name} failed")
 
-            return output or "The MCP server returned no text."
+    return output or "The MCP server returned no text."
 
 
 def call_local_mcp_tool(

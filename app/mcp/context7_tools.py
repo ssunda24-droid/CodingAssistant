@@ -27,7 +27,7 @@ def _run_context7_tool(
 
     output = "\n".join(text_parts)
 
-    if getattr(result, "isError", False):
+    if result.is_error:
         raise RuntimeError(
             output or "Context7 tool call failed."
         )
