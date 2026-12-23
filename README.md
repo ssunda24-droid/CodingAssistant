@@ -164,3 +164,4 @@ The CLI prints the model and server address it is using when it starts.
 
 - Run the CLI from the repository root. The local MCP client and filesystem utilities use the current working directory as the project root.
 - Launch the app with `python -m app.cli`.
+- Each MCP server (filesystem, coding standards, Context7) starts on its first tool call and stays running until the app exits, so later calls are fast. A server that crashes or takes longer than 120 seconds is restarted on the next call. Restart the app to pick up changes to a server's code.

@@ -1,8 +1,8 @@
 
-import asyncio
 import re
 
-from app.mcp.client import call_context7_tool
+from app.mcp.client import CONTEXT7_SERVER
+from app.mcp.connections import pool, tool_result_text
 
 
 # Store library IDs returned by Context7 during this process.
@@ -13,26 +13,10 @@ def _run_context7_tool(
     tool_name: str,
     arguments: dict,
 ) -> str:
-    """Call an MCP tool from our synchronous agent."""
+    """Call a Context7 tool, reusing the running Context7 server."""
+    result = pool.call_tool("context7", CONTEXT7_SERVER, tool_name, arguments)
 
-    result = asyncio.run(
-        call_context7_tool(tool_name, arguments)
-    )
-
-    text_parts = [
-        item.text
-        for item in result.content
-        if hasattr(item, "text")
-    ]
-
-    output = "\n".join(text_parts)
-
-    if result.is_error:
-        raise RuntimeError(
-            output or "Context7 tool call failed."
-        )
-
-    return output or "Context7 returned no text."
+    return tool_result_text(result, tool_name) or "Context7 returned no text."
 
 
 def resolve_library_id(

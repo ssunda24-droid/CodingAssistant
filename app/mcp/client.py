@@ -6,13 +6,16 @@ from mcp.client.stdio import stdio_client
 
 from app.settings import debug_log, mcp_server_log
 
+# How to start the Context7 MCP server (downloaded by npx on first use).
+CONTEXT7_SERVER = StdioServerParameters(
+    command="npx",
+    args=["-y", "@upstash/context7-mcp"],
+)
+
 
 async def main():
     # Start an external MCP server as a subprocess.
-    server_params = StdioServerParameters(
-        command="npx",
-        args=["-y", "@upstash/context7-mcp"],
-    )
+    server_params = CONTEXT7_SERVER
 
     async with stdio_client(server_params) as (read_stream, write_stream):
         async with ClientSession(read_stream, write_stream) as session:
@@ -29,11 +32,12 @@ async def main():
 
     
 async def call_context7_tool(tool_name: str, arguments: dict):
-    """Connect to Context7, call one MCP tool, and return its result."""
-    server_params = StdioServerParameters(
-        command="npx",
-        args=["-y", "@upstash/context7-mcp"],
-    )
+    """Connect to Context7, call one MCP tool, and return its result.
+
+    Starts a new server for this one call. Used by the manual scripts;
+    the app itself uses the shared pool in context7_tools.
+    """
+    server_params = CONTEXT7_SERVER
 
     with mcp_server_log() as errlog:
         async with stdio_client(server_params, errlog=errlog) as streams:
