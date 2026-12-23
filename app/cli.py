@@ -10,10 +10,6 @@ from app.mcp.context7_tools import (
 )
 
 
-def add_numbers(a: int, b: int) -> int:
-    return a + b
-
-
 # Filesystem MCP wrappers
 def mcp_read_file(path: str) -> str:
     return call_local_mcp_tool(
@@ -70,20 +66,6 @@ def mcp_search_coding_standards(question: str) -> str:
 
 def build_registry() -> ToolRegistry:
     registry = ToolRegistry()
-
-    registry.register(
-        name="add_numbers",
-        function=add_numbers,
-        description="Add two numbers together.",
-        parameters={
-            "type": "object",
-            "properties": {
-                "a": {"type": "integer", "description": "First number."},
-                "b": {"type": "integer", "description": "Second number."},
-            },
-            "required": ["a", "b"],
-        },
-    )
 
     registry.register(
         name="read_file",

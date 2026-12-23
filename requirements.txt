@@ -1,3 +1,4 @@
 requests
 groq
+mcp>=2,<3
 poml==0.0.8

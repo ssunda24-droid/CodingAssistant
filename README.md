@@ -112,7 +112,6 @@ The assistant is expected to use the coding-standards tool for questions about t
 | `search_coding_standards` | Retrieve relevant sections from local coding standards. |
 | `resolve_library_id` | Find a Context7 library ID before requesting documentation. |
 | `query_docs` | Retrieve documentation for a previously resolved Context7 library ID. |
-| `add_numbers` | Demonstration tool that adds two integers. |
 
 Filesystem operations reject paths outside the project root and block `.env` files, virtual environments, Git metadata, common generated directories, and `.pem`/`.key` files. The terminal tool does not invoke a shell and accepts only a limited set of development commands; it is not a general-purpose command runner.
 
@@ -139,7 +138,6 @@ knowledge_base/             Local standards documents used by retrieval
 test_workspace/             Small example files for assistant tasks
 tests/                      Additional test directory
 requirements.txt            Python package requirements
-run.py                      Empty placeholder; use app.cli as the entry point
 ```
 
 ## Configuration Notes
@@ -148,4 +146,4 @@ run.py                      Empty placeholder; use app.cli as the entry point
 - To change the Ollama model or endpoint, update the provider construction in `app/cli.py` or its defaults in `app/providers/ollama.py`.
 - `GROQ_API_KEY` is required only if the Groq provider is wired into the application.
 - Run the CLI from the repository root. The local MCP client and filesystem utilities use the current working directory as the project root.
-- `run.py` is currently empty; launch the app with `python -m app.cli`.
+- Launch the app with `python -m app.cli`.
