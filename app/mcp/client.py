@@ -30,7 +30,7 @@ async def main():
             for tool in result.tools:
                 print(f"- {tool.name}: {tool.description}")
 
-    
+
 async def call_context7_tool(tool_name: str, arguments: dict):
     """Connect to Context7, call one MCP tool, and return its result.
 

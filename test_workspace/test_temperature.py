@@ -1,5 +1,4 @@
 import pytest
-
 from temperature import celsius_to_fahrenheit
 
 

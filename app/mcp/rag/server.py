@@ -2,7 +2,6 @@ from mcp.server.mcpserver import MCPServer
 
 from app.mcp.rag.tools import search_coding_standards as search_with_poml
 
-
 mcp = MCPServer(
     name="coding-standards",
     instructions="Search project coding standards and return relevant guidance.",

@@ -14,7 +14,10 @@ async def main():
         },
     )
 
-    print("Library lookup completed.")
+    print("Library lookup result:")
+    for item in library_result.content:
+        if hasattr(item, "text"):
+            print(item.text[:1500])
 
     # Step 2: Query the official React documentation.
     docs_result = await call_context7_tool(

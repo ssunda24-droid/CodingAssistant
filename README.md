@@ -1,5 +1,7 @@
 # CodingAssistant
 
+[![Tests](https://github.com/ssunda24-droid/CodingAssistant/actions/workflows/tests.yml/badge.svg)](https://github.com/ssunda24-droid/CodingAssistant/actions/workflows/tests.yml)
+
 CodingAssistant is a command-line coding assistant built around a local Ollama language model. It can inspect and edit files in the project, run a small set of approved development commands, retrieve the project's Python coding standards, and look up programming documentation through Context7.
 
 ## Features
@@ -125,6 +127,15 @@ python -m pytest
 
 The unit tests in `tests/` cover the agent loop, tool registry, filesystem sandbox, terminal allowlist, Context7 ID validation, and coding-standards retrieval. They use fakes in place of the LLM and MCP servers, so they need no network, Ollama, or API keys. `pytest.ini` also collects the example tests in `test_workspace/`.
 
+Check code style and common mistakes with the linter (settings in `ruff.toml`). Many problems can be fixed automatically with `--fix`:
+
+```bash
+ruff check .
+ruff check . --fix
+```
+
+GitHub Actions (`.github/workflows/tests.yml`) runs the linter and the tests on every push and pull request.
+
 The `scripts/check_*.py` files are manual checks, not pytest tests. Most need a live service (Ollama, Groq or Context7). Run them from the repository root with `python -m`, for example `python -m scripts.check_agent_recovery`.
 
 ## Project Structure
@@ -142,6 +153,8 @@ test_workspace/             Small example files for assistant tasks
 tests/                      Offline pytest unit tests
 scripts/                    Manual checks against live services
 requirements.txt            Python package requirements
+ruff.toml                   Linter settings
+.github/workflows/          GitHub Actions: lint and tests on every push
 ```
 
 ## Configuration Notes

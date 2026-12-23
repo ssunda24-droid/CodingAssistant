@@ -38,7 +38,10 @@ def test_long_or_multiline_values_are_summarised():
         # A command that ran but failed, such as failing tests.
         ({"success": True, "result": {"success": False, "return_code": 1}}, "✗ exit code 1"),
         # A command the allowlist refused.
-        ({"success": True, "result": {"success": False, "error": "Command not allowed."}}, "✗ Command not allowed."),
+        (
+            {"success": True, "result": {"success": False, "error": "Command not allowed."}},
+            "✗ Command not allowed.",
+        ),
         ({"success": True, "result": {"success": True, "return_code": 0}}, "✓"),
     ],
 )

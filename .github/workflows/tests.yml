@@ -1,0 +1,35 @@
+name: Tests
+
+# Run on every push and pull request, and allow manual runs from the
+# Actions tab.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Lint
+        run: ruff check --output-format=github .
+
+      # The tests use fakes in place of Ollama, Groq and Context7, so they
+      # need no network services or API keys.
+      - name: Run tests
+        run: python -m pytest -q

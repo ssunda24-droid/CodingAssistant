@@ -4,7 +4,6 @@ from poml import poml
 
 from app.mcp.rag.retriever import retrieve_context
 
-
 POML_TEMPLATE = Path(__file__).with_name("coding_standards.poml")
 
 

@@ -1,17 +1,17 @@
 import json
 
 from app.agent import Agent
+from app.mcp.context7_tools import (
+    query_docs,
+    resolve_library_id,
+)
+from app.mcp.local_client import call_local_mcp_tool
 from app.providers.base import LLMProvider
 from app.providers.groq import GroqProvider
 from app.providers.ollama import OllamaProvider
 from app.settings import project_root, provider_name
 from app.tools.registry import ToolRegistry
 from app.tools.terminal import run_command
-from app.mcp.local_client import call_local_mcp_tool
-from app.mcp.context7_tools import (
-    resolve_library_id,
-    query_docs,
-)
 
 
 # Filesystem MCP wrappers

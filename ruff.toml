@@ -1,0 +1,12 @@
+# Linter settings. Run with: ruff check .
+target-version = "py313"
+line-length = 100
+
+[lint]
+select = [
+    "E", "W",  # pycodestyle: basic style errors and warnings
+    "F",       # pyflakes: unused imports and variables, undefined names
+    "I",       # isort: import order
+    "B",       # flake8-bugbear: common bug patterns
+    "UP",      # pyupgrade: outdated syntax for this Python version
+]

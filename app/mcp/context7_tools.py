@@ -4,7 +4,6 @@ import re
 from app.mcp.client import CONTEXT7_SERVER
 from app.mcp.connections import pool, tool_result_text
 
-
 # Store library IDs returned by Context7 during this process.
 _valid_library_ids: set[str] = set()
 

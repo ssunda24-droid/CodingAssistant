@@ -19,8 +19,8 @@ from collections.abc import Callable
 from concurrent.futures import (
     Future,
     InvalidStateError,
-    TimeoutError as FutureTimeoutError,
 )
+from concurrent.futures import TimeoutError as FutureTimeoutError
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
