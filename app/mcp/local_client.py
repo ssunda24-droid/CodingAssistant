@@ -6,6 +6,8 @@ import sys
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from app.settings import debug_log, mcp_server_log
+
 
 PROJECT_ROOT = os.getcwd()
 
@@ -22,17 +24,19 @@ async def _call_server(
         cwd=PROJECT_ROOT,
     )
 
-    async with stdio_client(params) as (read_stream, write_stream):
-        async with ClientSession(read_stream, write_stream) as session:
-            await session.initialize()
+    with mcp_server_log() as errlog:
+        async with stdio_client(params, errlog=errlog) as streams:
+            read_stream, write_stream = streams
+            async with ClientSession(read_stream, write_stream) as session:
+                await session.initialize()
 
-            print(f"[MCP] Connected to {module}")
-            print(f"[MCP] Calling {tool_name}")
+                debug_log(f"[MCP] Connected to {module}")
+                debug_log(f"[MCP] Calling {tool_name}")
 
-            result = await session.call_tool(
-                tool_name,
-                arguments=arguments,
-            )
+                result = await session.call_tool(
+                    tool_name,
+                    arguments=arguments,
+                )
 
     text_parts = [
         item.text

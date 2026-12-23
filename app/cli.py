@@ -235,6 +235,7 @@ def main():
     agent = Agent(provider, registry)
 
     print("Welcome to CodingAssistant!")
+    print(f"Model: {provider.model} at {provider.base_url}")
     print(
         "Available tools: filesystem MCP, coding standards RAG MCP, "
         "Context7 documentation, and approved terminal commands."

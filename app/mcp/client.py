@@ -4,6 +4,8 @@ import asyncio
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from app.settings import debug_log, mcp_server_log
+
 
 async def main():
     # Start an external MCP server as a subprocess.
@@ -33,16 +35,17 @@ async def call_context7_tool(tool_name: str, arguments: dict):
         args=["-y", "@upstash/context7-mcp"],
     )
 
-    async with stdio_client(server_params) as (read_stream, write_stream):
-        async with ClientSession(read_stream, write_stream) as session:
-            await session.initialize()
+    with mcp_server_log() as errlog:
+        async with stdio_client(server_params, errlog=errlog) as streams:
+            read_stream, write_stream = streams
+            async with ClientSession(read_stream, write_stream) as session:
+                await session.initialize()
+                debug_log(f"[MCP] Calling Context7 {tool_name}")
 
-            result = await session.call_tool(
-                tool_name,
-                arguments=arguments,
-            )
-
-            return result
+                return await session.call_tool(
+                    tool_name,
+                    arguments=arguments,
+                )
 
 
 if __name__ == "__main__":

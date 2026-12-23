@@ -3,13 +3,14 @@ import os
 
 from groq import Groq
 
+from app import settings
 from app.providers.base import LLMProvider
 
 
 class GroqProvider(LLMProvider):
     """Provider for Groq cloud models."""
 
-    def __init__(self, model: str = "openai/gpt-oss-20b"):
+    def __init__(self, model: str | None = None):
         api_key = os.getenv("GROQ_API_KEY")
 
         if not api_key:
@@ -17,7 +18,8 @@ class GroqProvider(LLMProvider):
                 "GROQ_API_KEY is missing. Set it before using Groq."
             )
 
-        self.model = model
+        # An explicit argument wins; otherwise use GROQ_MODEL.
+        self.model = model or settings.groq_model()
         self.client = Groq(api_key=api_key)
 
     def generate(self, messages, tools=None):

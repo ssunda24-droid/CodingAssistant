@@ -1,6 +1,7 @@
 
 import requests
 
+from app import settings
 from app.providers.base import LLMProvider
 
 
@@ -9,11 +10,13 @@ class OllamaProvider(LLMProvider):
 
     def __init__(
         self,
-        model: str = "qwen2.5-coder:7b",
-        base_url: str = "http://localhost:11434",
+        model: str | None = None,
+        base_url: str | None = None,
     ):
-        self.model = model
-        self.base_url = base_url.rstrip("/")
+        # Explicit arguments win; otherwise use OLLAMA_MODEL and
+        # OLLAMA_BASE_URL, falling back to the defaults in app.settings.
+        self.model = model or settings.ollama_model()
+        self.base_url = (base_url or settings.ollama_base_url()).rstrip("/")
 
     def generate(self, messages, tools=None):
         payload = {
@@ -25,11 +28,24 @@ class OllamaProvider(LLMProvider):
         if tools:
             payload["tools"] = tools
 
-        response = requests.post(
-            f"{self.base_url}/api/chat",
-            json=payload,
-            timeout=120,
-        )
+        try:
+            response = requests.post(
+                f"{self.base_url}/api/chat",
+                json=payload,
+                timeout=120,
+            )
+        except requests.ConnectionError as error:
+            raise RuntimeError(
+                f"Can't reach Ollama at {self.base_url}. Start it with "
+                "'ollama serve', or set OLLAMA_BASE_URL to the right address."
+            ) from error
+
+        if response.status_code == 404:
+            raise RuntimeError(
+                f"Ollama has no model named '{self.model}'. Download it with "
+                f"'ollama pull {self.model}', or set OLLAMA_MODEL to a model "
+                "you have ('ollama list' shows them)."
+            )
 
         response.raise_for_status()
         data = response.json()

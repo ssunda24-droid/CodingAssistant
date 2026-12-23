@@ -144,8 +144,23 @@ requirements.txt            Python package requirements
 
 ## Configuration Notes
 
-- The CLI constructs `OllamaProvider()` with model `qwen2.5-coder:7b` and base URL `http://localhost:11434`.
-- To change the Ollama model or endpoint, update the provider construction in `app/cli.py` or its defaults in `app/providers/ollama.py`.
-- `GROQ_API_KEY` is required only if the Groq provider is wired into the application.
+Settings come from environment variables. All are optional.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `OLLAMA_MODEL` | `qwen2.5-coder:7b` | Ollama model to use. It must already be downloaded with `ollama pull`. |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` | Address of the Ollama server. |
+| `CODING_ASSISTANT_DEBUG` | off | Set to `1` to show MCP connection messages and server logs. |
+| `GROQ_MODEL` | `openai/gpt-oss-20b` | Model for the Groq provider. |
+| `GROQ_API_KEY` | none | Required only if the Groq provider is wired into the application. |
+
+For example, to try another model with debug output:
+
+```bash
+OLLAMA_MODEL=llama3.1:8b CODING_ASSISTANT_DEBUG=1 python -m app.cli
+```
+
+The CLI prints the model and server address it is using when it starts.
+
 - Run the CLI from the repository root. The local MCP client and filesystem utilities use the current working directory as the project root.
 - Launch the app with `python -m app.cli`.
