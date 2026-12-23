@@ -123,7 +123,9 @@ Run the test suite from the repository root with the virtual environment activat
 python -m pytest
 ```
 
-Tests cover the agent, provider behavior, filesystem and terminal tools, MCP adapters, and example project functions. Some integration paths may need network access or configured local services; check individual test modules for their specific requirements.
+The unit tests in `tests/` cover the agent loop, tool registry, filesystem sandbox, terminal allowlist, Context7 ID validation, and coding-standards retrieval. They use fakes in place of the LLM and MCP servers, so they need no network, Ollama, or API keys. `pytest.ini` also collects the example tests in `test_workspace/`.
+
+The `test_*.py` files under `app/` and `test_agent_recovery.py` are manual scripts, not pytest tests. Run them with `python -m app.test_agent` (for example) when you want to check a live service.
 
 ## Project Structure
 
@@ -136,7 +138,7 @@ app/
 	mcp/                     MCP clients, servers, Context7 adapter, and RAG
 knowledge_base/             Local standards documents used by retrieval
 test_workspace/             Small example files for assistant tasks
-tests/                      Additional test directory
+tests/                      Offline pytest unit tests
 requirements.txt            Python package requirements
 ```
 
