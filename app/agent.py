@@ -11,6 +11,11 @@ from app.tools.registry import ToolRegistry
 # system prompt, tool descriptions, the current turn and the reply.
 DEFAULT_MAX_HISTORY_CHARS = 30_000
 
+# About 3,000 tokens. A longer tool result (a big file, long test output)
+# is shortened, keeping its start and end, so one result can't fill the
+# context window by itself.
+DEFAULT_MAX_TOOL_RESULT_CHARS = 12_000
+
 SYSTEM_PROMPT = (
     "You are a helpful coding assistant. "
     "Use available tools to complete the user's task. "
@@ -76,6 +81,13 @@ FALLBACK_RESULT_INSTRUCTIONS = (
 Message = dict[str, Any]
 
 
+def _size(messages: list[Message]) -> int:
+    """Approximate size of messages in characters, as the model sees them."""
+    return sum(
+        len(json.dumps(message, ensure_ascii=False)) for message in messages
+    )
+
+
 class Agent:
     """Coordinates the LLM and executes tools in a loop.
 
@@ -89,11 +101,13 @@ class Agent:
         tool_registry: ToolRegistry,
         max_iterations: int = 10,
         max_history_chars: int = DEFAULT_MAX_HISTORY_CHARS,
+        max_tool_result_chars: int = DEFAULT_MAX_TOOL_RESULT_CHARS,
     ):
         self.provider = provider
         self.tool_registry = tool_registry
         self.max_iterations = max_iterations
         self.max_history_chars = max_history_chars
+        self.max_tool_result_chars = max_tool_result_chars
         # Each completed turn is the list of messages it added: the user's
         # message, any tool calls and results, and the final answer. Keeping
         # turns whole means trimming never separates a tool call from its
@@ -130,9 +144,12 @@ class Agent:
         tool_definitions = self.tool_registry.get_tool_definitions()
 
         for _ in range(self.max_iterations):
+            # The current turn always goes in whole; older turns fill
+            # whatever room is left, newest first.
+            room_for_history = self.max_history_chars - _size(turn)
             messages = [
                 {"role": "system", "content": SYSTEM_PROMPT},
-                *self.history,
+                *self._recent_history(room_for_history),
                 *turn,
             ]
             response = self.provider.generate(
@@ -198,7 +215,9 @@ class Agent:
                         "was asked to clarify.",
                     }
                 else:
-                    tool_result = self._execute_tool_call(function_data)
+                    tool_result = self._limit_size(
+                        self._execute_tool_call(function_data)
+                    )
 
                 result_text = json.dumps(tool_result, ensure_ascii=False)
 
@@ -275,6 +294,41 @@ class Agent:
 
         return {"success": True, "result": result}
 
+    def _limit_size(self, tool_result: dict) -> dict:
+        """Shorten a result or error that is too long for the context.
+
+        Keeps the first two thirds and the last third of the allowed size:
+        the start of a file, and the end of command output (where pytest
+        prints its summary), are usually the most useful parts.
+        """
+        key = "result" if "result" in tool_result else "error"
+        value = tool_result[key]
+        text = value if isinstance(value, str) else json.dumps(
+            value, ensure_ascii=False
+        )
+
+        if len(text) <= self.max_tool_result_chars:
+            return tool_result
+
+        head_size = self.max_tool_result_chars * 2 // 3
+        tail_size = self.max_tool_result_chars - head_size
+        omitted = len(text) - head_size - tail_size
+        shortened = (
+            f"{text[:head_size]}\n\n"
+            f"[... {omitted:,} characters omitted ...]\n\n"
+            f"{text[-tail_size:]}"
+        )
+
+        return {
+            **tool_result,
+            key: shortened,
+            "note": (
+                f"This {key} was {len(text):,} characters, too long to show "
+                "in full, so the middle was left out. To see a specific "
+                "part of a file, use search_in_files to find it."
+            ),
+        }
+
     def _tool_error(self, message: str) -> dict:
         """A tool error that also lists the tools the model can call."""
         available = ", ".join(self.tool_registry.list_tools())
@@ -282,6 +336,19 @@ class Agent:
             "success": False,
             "error": f"{message} Available tools: {available}.",
         }
+
+    def _recent_history(self, budget: int) -> list[Message]:
+        """The newest whole turns that fit in budget characters."""
+        kept: list[list[Message]] = []
+        used = 0
+
+        for turn in reversed(self.turns):
+            used += _size(turn)
+            if used > budget:
+                break
+            kept.insert(0, turn)
+
+        return [message for turn in kept for message in turn]
 
     def _trim_history(self) -> None:
         """Drop the oldest turns until the history fits the budget.
@@ -295,10 +362,7 @@ class Agent:
             self.turns.pop(0)
 
     def _history_size(self) -> int:
-        return sum(
-            len(json.dumps(message, ensure_ascii=False))
-            for message in self.history
-        )
+        return _size(self.history)
 
     def _extract_json_tool_call(self, content: str) -> dict | None:
         """Extract a JSON tool call from a model response."""

@@ -3,9 +3,17 @@ import shlex
 import subprocess
 from pathlib import Path
 
+from app.settings import project_root
 from app.tools.filesystem import IGNORED_NAMES, SENSITIVE_SUFFIXES
 
-PROJECT_ROOT = Path.cwd().resolve()
+# Tests set this to a temporary folder. Otherwise the folder comes from
+# settings when first needed, not at import, so a bad setting is reported
+# cleanly by the CLI instead of crashing the import.
+PROJECT_ROOT: Path | None = None
+
+
+def _root() -> Path:
+    return PROJECT_ROOT or project_root()
 TIMEOUT_SECONDS = 30
 
 # Every option must be listed here. Anything else is rejected, because
@@ -49,12 +57,13 @@ def _path_error(argument: str) -> str | None:
     """
     # pytest node IDs look like tests/test_x.py::test_name.
     path_part = argument.split("::", 1)[0]
-    path = (PROJECT_ROOT / path_part).resolve()
+    root = _root()
+    path = (root / path_part).resolve()
 
-    if not path.is_relative_to(PROJECT_ROOT):
+    if not path.is_relative_to(root):
         return f"Paths outside the project are not allowed: {argument}"
 
-    relative_path = path.relative_to(PROJECT_ROOT)
+    relative_path = path.relative_to(root)
     if (
         any(part in IGNORED_NAMES for part in relative_path.parts)
         or path.suffix.lower() in SENSITIVE_SUFFIXES
@@ -153,7 +162,7 @@ def run_command(command: str) -> dict:
     try:
         result = subprocess.run(
             parts,
-            cwd=PROJECT_ROOT,
+            cwd=_root(),
             capture_output=True,
             text=True,
             timeout=TIMEOUT_SECONDS,

@@ -22,6 +22,10 @@ class GroqProvider(LLMProvider):
         self.model = model or settings.groq_model()
         self.client = Groq(api_key=api_key)
 
+    @property
+    def description(self) -> str:
+        return f"Groq {self.model}"
+
     def generate(self, messages, tools=None):
         kwargs = {
             "model": self.model,
@@ -39,8 +43,17 @@ class GroqProvider(LLMProvider):
 
         return {
             "content": message.content or "",
+            # Only the fields the API accepts back in the conversation
+            # history; the SDK's objects carry extra, mostly empty fields.
             "tool_calls": [
-                call.model_dump()
+                {
+                    "id": call.id,
+                    "type": "function",
+                    "function": {
+                        "name": call.function.name,
+                        "arguments": call.function.arguments,
+                    },
+                }
                 for call in (message.tool_calls or [])
             ],
             "raw": response.model_dump(),

@@ -319,3 +319,98 @@ def test_clarification_question_is_remembered():
     # The tool request that triggered the question still got a reply.
     roles = [m["role"] for m in second_call]
     assert roles == ["system", "user", "assistant", "tool", "assistant", "user"]
+
+
+# Keeping tool results and history within the context window
+
+
+def make_registry_with(name, function):
+    registry = make_registry()
+    registry.register(name, function, "Test tool.", {"type": "object", "properties": {}})
+    return registry
+
+
+def test_long_tool_result_is_shortened_keeping_start_and_end():
+    big_output = "START" + "x" * 50_000 + "END"
+    provider = ScriptedProvider(tool_call("big", {}), answer("ok"))
+    agent = Agent(
+        provider,
+        make_registry_with("big", lambda: big_output),
+        max_tool_result_chars=1_200,
+    )
+
+    agent.run("go")
+
+    sent = json.loads(provider.received[1][-1]["content"])
+    assert sent["success"] is True
+    assert sent["result"].startswith("START")
+    assert sent["result"].endswith("END")
+    assert "characters omitted" in sent["result"]
+    assert len(sent["result"]) < 1_300
+    assert "too long to show in full" in sent["note"]
+
+
+def test_short_tool_result_is_unchanged():
+    provider = ScriptedProvider(tool_call("add", {"a": 1, "b": 2}), answer("3"))
+    Agent(provider, make_registry(), max_tool_result_chars=100).run("go")
+
+    assert json.loads(provider.received[1][-1]["content"]) == {"success": True, "result": 3}
+
+
+def test_long_structured_result_is_shortened_too():
+    # run_command returns a dict and list_files a list: both are measured
+    # as the JSON the model would see.
+    output = {"stdout": "line\n" * 10_000, "return_code": 0}
+    provider = ScriptedProvider(tool_call("cmd", {}), answer("ok"))
+    Agent(
+        provider,
+        make_registry_with("cmd", lambda: output),
+        max_tool_result_chars=600,
+    ).run("go")
+
+    sent = json.loads(provider.received[1][-1]["content"])
+    assert isinstance(sent["result"], str)
+    assert "characters omitted" in sent["result"]
+
+
+def test_long_error_is_shortened():
+    def explode():
+        raise ValueError("E" * 5_000)
+
+    provider = ScriptedProvider(tool_call("explode", {}), answer("ok"))
+    Agent(
+        provider,
+        make_registry_with("explode", explode),
+        max_tool_result_chars=300,
+    ).run("go")
+
+    sent = json.loads(provider.received[1][-1]["content"])
+    assert sent["success"] is False
+    assert "characters omitted" in sent["error"]
+
+
+def test_older_history_makes_room_for_a_large_current_turn():
+    provider = ScriptedProvider(
+        answer("first answer"),
+        answer("second answer"),
+        tool_call("big", {}),
+        answer("done"),
+    )
+    agent = Agent(
+        provider,
+        make_registry_with("big", lambda: "y" * 700),
+        max_history_chars=1_000,
+        max_tool_result_chars=10_000,
+    )
+    agent.run("first question")
+    agent.run("second question")
+
+    agent.run("use the big tool")
+
+    before_tool = [m.get("content") for m in provider.received[2]]
+    after_tool = [m.get("content") for m in provider.received[3]]
+    # Before the big result arrives, both earlier turns fit...
+    assert "first question" in before_tool and "second question" in before_tool
+    # ...afterwards, the oldest is left out of the request to make room.
+    assert "first question" not in after_tool
+    assert after_tool[-1].startswith('{"success": true')

@@ -1,5 +1,5 @@
-requests
-groq
+requests>=2.32,<3
+groq>=1.7,<2
 mcp>=2,<3
 poml==0.0.8
-pytest>=8
+pytest>=8,<10

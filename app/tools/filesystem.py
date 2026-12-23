@@ -1,8 +1,16 @@
 
 from pathlib import Path
 
-# Use the current working directory as the project root.
-PROJECT_ROOT = Path.cwd().resolve()
+from app.settings import project_root
+
+# Tests set this to a temporary folder. Otherwise the folder comes from
+# settings when first needed, not at import, so a bad setting is reported
+# cleanly by the CLI instead of crashing the import.
+PROJECT_ROOT: Path | None = None
+
+
+def _root() -> Path:
+    return PROJECT_ROOT or project_root()
 
 # Files and directories the assistant must not access.
 IGNORED_NAMES = {
@@ -24,15 +32,16 @@ SENSITIVE_SUFFIXES = {
 
 def _get_safe_path(path: str) -> Path:
     """Resolve a path and prevent access outside the project."""
-    file_path = (PROJECT_ROOT / path).resolve()
+    root = _root()
+    file_path = (root / path).resolve()
 
-    if not file_path.is_relative_to(PROJECT_ROOT):
+    if not file_path.is_relative_to(root):
         raise ValueError(
             "Access outside the project directory is not allowed."
         )
 
     # Block sensitive files and paths, including nested paths.
-    relative_path = file_path.relative_to(PROJECT_ROOT)
+    relative_path = file_path.relative_to(root)
 
     if any(part in IGNORED_NAMES for part in relative_path.parts):
         raise PermissionError(
@@ -86,7 +95,7 @@ def list_files(path: str = ".") -> list[str]:
         if item.suffix.lower() in SENSITIVE_SUFFIXES:
             continue
 
-        relative_path = item.relative_to(PROJECT_ROOT)
+        relative_path = item.relative_to(_root())
         kind = "directory" if item.is_dir() else "file"
         results.append(f"{kind}: {relative_path}")
 
@@ -103,6 +112,7 @@ def search_in_files(path: str, query: str) -> list[str]:
     if not query:
         raise ValueError("Search query cannot be empty.")
 
+    root = _root()
     matches = []
 
     for file_path in folder.rglob("*"):
@@ -111,7 +121,7 @@ def search_in_files(path: str, query: str) -> list[str]:
 
         try:
             # Also checks ignored paths and sensitive file extensions.
-            _get_safe_path(str(file_path.relative_to(PROJECT_ROOT)))
+            _get_safe_path(str(file_path.relative_to(root)))
         except (ValueError, PermissionError):
             continue
 
@@ -121,7 +131,7 @@ def search_in_files(path: str, query: str) -> list[str]:
             # Skip binary files and files that cannot be read.
             continue
 
-        relative_path = file_path.relative_to(PROJECT_ROOT)
+        relative_path = file_path.relative_to(root)
 
         for line_number, line in enumerate(content.splitlines(), start=1):
             if query.casefold() in line.casefold():

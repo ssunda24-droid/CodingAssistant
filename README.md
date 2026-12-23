@@ -85,7 +85,7 @@ Keep that process running, then open another terminal in the repository root and
 python -m app.cli
 ```
 
-Enter a prompt at `You:`. The assistant remembers the conversation, so you can ask follow-up questions such as "now add a docstring to it". Type `/reset` to start a new conversation, or `exit` to quit. In long sessions the oldest messages are forgotten first. The CLI currently uses Ollama directly; the Groq provider exists in `app/providers/groq.py` but is not selected by the CLI. Using Groq would require wiring that provider into the CLI and setting `GROQ_API_KEY`.
+Enter a prompt at `You:`. The assistant remembers the conversation, so you can ask follow-up questions such as "now add a docstring to it". Type `/reset` to start a new conversation, or `exit` to quit. In long sessions the oldest messages are forgotten first. The CLI uses Ollama by default; set `CODING_ASSISTANT_PROVIDER=groq` and `GROQ_API_KEY` to use Groq instead.
 
 ## Example Prompts
 
@@ -125,13 +125,14 @@ python -m pytest
 
 The unit tests in `tests/` cover the agent loop, tool registry, filesystem sandbox, terminal allowlist, Context7 ID validation, and coding-standards retrieval. They use fakes in place of the LLM and MCP servers, so they need no network, Ollama, or API keys. `pytest.ini` also collects the example tests in `test_workspace/`.
 
-The `test_*.py` files under `app/` and `test_agent_recovery.py` are manual scripts, not pytest tests. Run them with `python -m app.test_agent` (for example) when you want to check a live service.
+The `scripts/check_*.py` files are manual checks, not pytest tests. Most need a live service (Ollama, Groq or Context7). Run them from the repository root with `python -m`, for example `python -m scripts.check_agent_recovery`.
 
 ## Project Structure
 
 ```text
 app/
 	agent.py                 LLM/tool orchestration loop
+	settings.py              Settings read from environment variables
 	cli.py                   CLI entry point and tool registration
 	providers/               Ollama and Groq provider adapters
 	tools/                   Tool registry, filesystem utilities, terminal allowlist
@@ -139,6 +140,7 @@ app/
 knowledge_base/             Local standards documents used by retrieval
 test_workspace/             Small example files for assistant tasks
 tests/                      Offline pytest unit tests
+scripts/                    Manual checks against live services
 requirements.txt            Python package requirements
 ```
 
@@ -151,9 +153,11 @@ Settings come from environment variables. All are optional.
 | `OLLAMA_MODEL` | `qwen2.5-coder:7b` | Ollama model to use. It must already be downloaded with `ollama pull`. |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Address of the Ollama server. |
 | `OLLAMA_NUM_CTX` | `16384` | Tokens Ollama reads per request. Ollama's own default (2048) is too small for the conversation and tool results. Larger values use more memory. |
+| `CODING_ASSISTANT_PROVIDER` | `ollama` | `ollama` or `groq`. |
+| `CODING_ASSISTANT_ROOT` | this repository | The project folder the assistant may read, edit and run commands in. A home folder, a folder above it, or `/` is refused. |
 | `CODING_ASSISTANT_DEBUG` | off | Set to `1` to show MCP connection messages and server logs. |
 | `GROQ_MODEL` | `openai/gpt-oss-20b` | Model for the Groq provider. |
-| `GROQ_API_KEY` | none | Required only if the Groq provider is wired into the application. |
+| `GROQ_API_KEY` | none | Required when `CODING_ASSISTANT_PROVIDER=groq`. |
 
 For example, to try another model with debug output:
 
@@ -161,8 +165,9 @@ For example, to try another model with debug output:
 OLLAMA_MODEL=llama3.1:8b CODING_ASSISTANT_DEBUG=1 python -m app.cli
 ```
 
-The CLI prints the model and server address it is using when it starts.
+The CLI prints the model and project folder it is using when it starts. An invalid setting stops it with a one-line explanation.
 
-- Run the CLI from the repository root. The local MCP client and filesystem utilities use the current working directory as the project root.
+- The assistant only works inside the project folder (`CODING_ASSISTANT_ROOT`, or this repository by default), wherever the CLI is started from.
+- Tool results longer than 12,000 characters are shortened, keeping the start and end, so one large file or test run can't fill the model's context.
 - Launch the app with `python -m app.cli`.
 - Each MCP server (filesystem, coding standards, Context7) starts on its first tool call and stays running until the app exits, so later calls are fast. A server that crashes or takes longer than 120 seconds is restarted on the next call. Restart the app to pick up changes to a server's code.

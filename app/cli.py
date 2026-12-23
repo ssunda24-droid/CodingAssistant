@@ -1,6 +1,9 @@
 
 from app.agent import Agent
+from app.providers.base import LLMProvider
+from app.providers.groq import GroqProvider
 from app.providers.ollama import OllamaProvider
+from app.settings import project_root, provider_name
 from app.tools.registry import ToolRegistry
 from app.tools.terminal import run_command
 from app.mcp.local_client import call_local_mcp_tool
@@ -229,16 +232,27 @@ def build_registry() -> ToolRegistry:
     return registry
 
 
+def make_provider() -> LLMProvider:
+    """Create the provider chosen by CODING_ASSISTANT_PROVIDER."""
+    if provider_name() == "groq":
+        return GroqProvider()
+    return OllamaProvider()
+
+
 def main():
-    provider = OllamaProvider()
+    try:
+        provider = make_provider()
+        root = project_root()
+    except ValueError as error:
+        # A bad setting: explain it instead of showing a traceback.
+        raise SystemExit(f"Configuration error: {error}") from None
+
     registry = build_registry()
     agent = Agent(provider, registry)
 
     print("Welcome to CodingAssistant!")
-    print(
-        f"Model: {provider.model} at {provider.base_url} "
-        f"({provider.num_ctx:,}-token context)"
-    )
+    print(f"Model: {provider.description}")
+    print(f"Project folder: {root}")
     print(
         "Available tools: filesystem MCP, coding standards RAG MCP, "
         "Context7 documentation, and approved terminal commands."

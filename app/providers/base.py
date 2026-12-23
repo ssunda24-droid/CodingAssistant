@@ -5,6 +5,11 @@ from typing import Any
 class LLMProvider(ABC):
     """Common interface for all LLM providers."""
 
+    @property
+    def description(self) -> str:
+        """A short description shown when the app starts."""
+        return type(self).__name__
+
     @abstractmethod
     def generate(
         self,

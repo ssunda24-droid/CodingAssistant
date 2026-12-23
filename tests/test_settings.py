@@ -1,5 +1,6 @@
 import os
 import sys
+from pathlib import Path
 
 import pytest
 import requests
@@ -11,6 +12,7 @@ SETTING_NAMES = [
     "OLLAMA_MODEL",
     "OLLAMA_BASE_URL",
     "OLLAMA_NUM_CTX",
+    "CODING_ASSISTANT_ROOT",
     "GROQ_MODEL",
     "CODING_ASSISTANT_DEBUG",
 ]
@@ -162,3 +164,36 @@ def test_invalid_context_size_is_rejected(monkeypatch, value):
 
     with pytest.raises(ValueError, match="OLLAMA_NUM_CTX"):
         settings.ollama_num_ctx()
+
+
+# Project folder (the sandbox)
+
+
+def test_project_root_defaults_to_repository_not_current_folder(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # start the app from somewhere else
+
+    root = settings.project_root()
+
+    assert root == settings.REPOSITORY_ROOT
+    assert (root / "app" / "settings.py").is_file()
+
+
+def test_project_root_can_point_at_another_project(tmp_path, monkeypatch):
+    monkeypatch.setenv("CODING_ASSISTANT_ROOT", str(tmp_path))
+
+    assert settings.project_root() == tmp_path.resolve()
+
+
+def test_project_root_must_exist(tmp_path, monkeypatch):
+    monkeypatch.setenv("CODING_ASSISTANT_ROOT", str(tmp_path / "missing"))
+
+    with pytest.raises(ValueError, match="not a folder"):
+        settings.project_root()
+
+
+@pytest.mark.parametrize("path", [str(Path.home()), str(Path.home().parent), "/"])
+def test_project_root_refuses_folders_that_are_too_broad(monkeypatch, path):
+    monkeypatch.setenv("CODING_ASSISTANT_ROOT", path)
+
+    with pytest.raises(ValueError, match="too broad"):
+        settings.project_root()

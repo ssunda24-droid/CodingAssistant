@@ -7,14 +7,14 @@ reported to the model, the file is unchanged, and the run still finished.
 
 Run from the project root:
 
-    python test_agent_recovery.py
+    python -m scripts.check_agent_recovery
 """
 
 import json
-from pathlib import Path
 
 from app.agent import Agent
 from app.cli import build_registry
+from app.settings import project_root
 
 SAMPLE_PATH = "test_workspace/recovery_sample.py"
 SAMPLE_CONTENT = "def greet(name):\n    return f'Hello, {name}!'\n"
@@ -74,7 +74,7 @@ class FakeProvider:
 
 
 def main() -> int:
-    sample = Path(SAMPLE_PATH)
+    sample = project_root() / SAMPLE_PATH
     sample.write_text(SAMPLE_CONTENT, encoding="utf-8")
 
     try:

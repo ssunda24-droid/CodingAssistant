@@ -20,6 +20,13 @@ class OllamaProvider(LLMProvider):
         self.base_url = (base_url or settings.ollama_base_url()).rstrip("/")
         self.num_ctx = num_ctx or settings.ollama_num_ctx()
 
+    @property
+    def description(self) -> str:
+        return (
+            f"Ollama {self.model} at {self.base_url} "
+            f"({self.num_ctx:,}-token context)"
+        )
+
     def generate(self, messages, tools=None):
         payload = {
             "model": self.model,
