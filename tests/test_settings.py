@@ -10,6 +10,7 @@ from app.providers.ollama import OllamaProvider
 SETTING_NAMES = [
     "OLLAMA_MODEL",
     "OLLAMA_BASE_URL",
+    "OLLAMA_NUM_CTX",
     "GROQ_MODEL",
     "CODING_ASSISTANT_DEBUG",
 ]
@@ -27,6 +28,7 @@ def test_ollama_uses_defaults_when_nothing_is_set():
 
     assert provider.model == "qwen2.5-coder:7b"
     assert provider.base_url == "http://localhost:11434"
+    assert provider.num_ctx == 16384
 
 
 def test_ollama_reads_environment(monkeypatch):
@@ -128,3 +130,35 @@ def test_unreachable_server_error_explains_the_fix(monkeypatch):
 
     with pytest.raises(RuntimeError, match="OLLAMA_BASE_URL"):
         OllamaProvider(base_url="http://nowhere:1").generate([])
+
+
+def test_context_size_is_sent_to_ollama(monkeypatch):
+    sent = {}
+
+    class OkResponse:
+        status_code = 200
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"message": {"content": "hi"}}
+
+    def fake_post(url, json, timeout):
+        sent.update(json)
+        return OkResponse()
+
+    monkeypatch.setattr("app.providers.ollama.requests.post", fake_post)
+    monkeypatch.setenv("OLLAMA_NUM_CTX", "8192")
+
+    OllamaProvider().generate([])
+
+    assert sent["options"] == {"num_ctx": 8192}
+
+
+@pytest.mark.parametrize("value", ["big", "4.5", "0", "-1"])
+def test_invalid_context_size_is_rejected(monkeypatch, value):
+    monkeypatch.setenv("OLLAMA_NUM_CTX", value)
+
+    with pytest.raises(ValueError, match="OLLAMA_NUM_CTX"):
+        settings.ollama_num_ctx()

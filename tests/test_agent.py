@@ -94,16 +94,71 @@ def test_arguments_given_as_json_string_are_parsed():
     assert json.loads(provider.received[1][-1]["content"])["result"] == 2
 
 
-def test_invalid_json_arguments_stop_with_message():
-    provider = ScriptedProvider(tool_call("add", "{not json"))
+def test_invalid_json_arguments_are_reported_so_model_can_retry():
+    provider = ScriptedProvider(
+        tool_call("add", "{not json"),
+        tool_call("add", '{"a": 1, "b": 2}', call_id="call_2"),
+        answer("3"),
+    )
 
-    assert "invalid arguments" in run(provider)
+    assert run(provider) == "3"
+
+    error = json.loads(provider.received[1][-1]["content"])
+    assert error["success"] is False
+    assert "not valid JSON" in error["error"]
 
 
-def test_unknown_tool_stops_with_message():
-    provider = ScriptedProvider(tool_call("delete_everything", {}))
+def test_unknown_tool_is_reported_so_model_can_retry():
+    provider = ScriptedProvider(
+        tool_call("delete_everything", {}),
+        tool_call("add", {"a": 1, "b": 1}, call_id="call_2"),
+        answer("2"),
+    )
 
-    assert run(provider) == "The model requested an unknown tool: delete_everything"
+    assert run(provider) == "2"
+
+    error = json.loads(provider.received[1][-1]["content"])
+    assert error["success"] is False
+    assert "no tool named 'delete_everything'" in error["error"]
+    assert "Available tools: add, fail, resolve_library_id" in error["error"]
+
+
+def test_tool_call_without_name_is_reported():
+    provider = ScriptedProvider(tool_call("", {}), answer("ok"))
+
+    assert run(provider) == "ok"
+
+    error = json.loads(provider.received[1][-1]["content"])
+    assert "has no name" in error["error"]
+
+
+def test_wrong_argument_names_are_reported():
+    provider = ScriptedProvider(tool_call("add", {"x": 1}), answer("ok"))
+
+    assert run(provider) == "ok"
+
+    error = json.loads(provider.received[1][-1]["content"])
+    assert error["success"] is False
+    assert "unexpected keyword argument 'x'" in error["error"]
+
+
+def test_every_tool_call_gets_a_reply():
+    # Two calls in one response, one of them broken: both must be answered.
+    provider = ScriptedProvider(
+        {
+            "content": "",
+            "tool_calls": [
+                {"id": "a", "function": {"name": "nope", "arguments": {}}},
+                {"id": "b", "function": {"name": "add", "arguments": {"a": 1, "b": 1}}},
+            ],
+        },
+        answer("done"),
+    )
+
+    run(provider)
+
+    replies = [m for m in provider.received[1] if m["role"] == "tool"]
+    assert [m["tool_call_id"] for m in replies] == ["a", "b"]
 
 
 def test_json_tool_call_written_as_text_is_executed():
@@ -145,3 +200,122 @@ def test_stops_after_max_iterations():
 
     assert "maximum number of tool-call iterations" in run(provider, max_iterations=3)
     assert len(provider.received) == 3
+
+
+# Conversation memory
+
+
+def test_follow_up_question_sees_earlier_conversation():
+    provider = ScriptedProvider(answer("Paris."), answer("About 2 million."))
+    agent = Agent(provider, make_registry())
+
+    agent.run("What is the capital of France?")
+    agent.run("What is its population?")
+
+    second_call = provider.received[1]
+    assert [m["role"] for m in second_call] == ["system", "user", "assistant", "user"]
+    assert second_call[1]["content"] == "What is the capital of France?"
+    assert second_call[2]["content"] == "Paris."
+    assert second_call[3]["content"] == "What is its population?"
+
+
+def test_tool_calls_from_earlier_turns_are_remembered():
+    provider = ScriptedProvider(
+        tool_call("add", {"a": 2, "b": 3}),
+        answer("5"),
+        answer("You asked me to add 2 and 3."),
+    )
+    agent = Agent(provider, make_registry())
+
+    agent.run("add 2 and 3")
+    agent.run("what did I ask?")
+
+    roles = [m["role"] for m in provider.received[-1]]
+    assert roles == ["system", "user", "assistant", "tool", "assistant", "user"]
+
+
+def test_reset_forgets_the_conversation():
+    provider = ScriptedProvider(answer("Paris."), answer("Which city?"))
+    agent = Agent(provider, make_registry())
+
+    agent.run("What is the capital of France?")
+    agent.reset()
+    agent.run("What is its population?")
+
+    assert [m["role"] for m in provider.received[1]] == ["system", "user"]
+    assert agent.history[0]["content"] == "What is its population?"
+
+
+def test_failed_turn_is_not_remembered():
+    class BrokenOnce(ScriptedProvider):
+        def generate(self, messages, tools=None):
+            if not self.received:
+                self.received.append(messages)
+                raise ConnectionError("Ollama is down")
+            return super().generate(messages, tools)
+
+    provider = BrokenOnce(answer("Hello!"))
+    agent = Agent(provider, make_registry())
+
+    try:
+        agent.run("first try")
+    except ConnectionError:
+        pass
+
+    assert agent.history == []
+    assert agent.run("second try") == "Hello!"
+    assert [m["content"] for m in agent.history] == ["second try", "Hello!"]
+
+
+def test_system_prompt_is_sent_once_and_first():
+    provider = ScriptedProvider(answer("a"), answer("b"))
+    agent = Agent(provider, make_registry())
+
+    agent.run("one")
+    agent.run("two")
+
+    roles = [m["role"] for m in provider.received[1]]
+    assert roles.count("system") == 1
+    assert roles[0] == "system"
+    assert agent.history[0]["role"] == "user"  # not stored in history
+
+
+def test_oldest_turns_are_dropped_when_history_is_too_long():
+    provider = ScriptedProvider(*[answer("x" * 100) for _ in range(5)])
+    agent = Agent(provider, make_registry(), max_history_chars=500)
+
+    for number in range(5):
+        agent.run(f"question {number}")
+
+    remembered = [m["content"] for m in agent.history if m["role"] == "user"]
+    assert remembered[-1] == "question 4"
+    assert "question 0" not in remembered
+    assert agent._history_size() <= 500
+
+
+def test_latest_turn_is_kept_even_if_too_long():
+    provider = ScriptedProvider(answer("x" * 1000))
+    agent = Agent(provider, make_registry(), max_history_chars=100)
+
+    agent.run("big")
+
+    assert [m["content"] for m in agent.history] == ["big", "x" * 1000]
+
+
+def test_clarification_question_is_remembered():
+    provider = ScriptedProvider(
+        tool_call("resolve_library_id", {"libraryName": "none", "query": "q"}),
+        answer("Looking up FastAPI..."),
+    )
+    agent = Agent(provider, make_registry())
+
+    question = agent.run("how do I use the library?")
+    agent.run("FastAPI")
+
+    # The follow-up "FastAPI" makes sense because the question is in history.
+    second_call = provider.received[1]
+    assert {"role": "assistant", "content": question} in second_call
+
+    # The tool request that triggered the question still got a reply.
+    roles = [m["role"] for m in second_call]
+    assert roles == ["system", "user", "assistant", "tool", "assistant", "user"]

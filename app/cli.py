@@ -235,12 +235,15 @@ def main():
     agent = Agent(provider, registry)
 
     print("Welcome to CodingAssistant!")
-    print(f"Model: {provider.model} at {provider.base_url}")
+    print(
+        f"Model: {provider.model} at {provider.base_url} "
+        f"({provider.num_ctx:,}-token context)"
+    )
     print(
         "Available tools: filesystem MCP, coding standards RAG MCP, "
         "Context7 documentation, and approved terminal commands."
     )
-    print("Type 'exit' to quit.\n")
+    print("Type /reset to start a new conversation, or 'exit' to quit.\n")
 
     while True:
         user_input = input("You: ").strip()
@@ -250,6 +253,11 @@ def main():
             break
 
         if not user_input:
+            continue
+
+        if user_input.lower() == "/reset":
+            agent.reset()
+            print("\nStarted a new conversation.\n")
             continue
 
         try:

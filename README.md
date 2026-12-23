@@ -85,7 +85,7 @@ Keep that process running, then open another terminal in the repository root and
 python -m app.cli
 ```
 
-Enter a prompt at `You:`. Type `exit` to quit. The CLI currently uses Ollama directly; the Groq provider exists in `app/providers/groq.py` but is not selected by the CLI. Using Groq would require wiring that provider into the CLI and setting `GROQ_API_KEY`.
+Enter a prompt at `You:`. The assistant remembers the conversation, so you can ask follow-up questions such as "now add a docstring to it". Type `/reset` to start a new conversation, or `exit` to quit. In long sessions the oldest messages are forgotten first. The CLI currently uses Ollama directly; the Groq provider exists in `app/providers/groq.py` but is not selected by the CLI. Using Groq would require wiring that provider into the CLI and setting `GROQ_API_KEY`.
 
 ## Example Prompts
 
@@ -150,6 +150,7 @@ Settings come from environment variables. All are optional.
 | --- | --- | --- |
 | `OLLAMA_MODEL` | `qwen2.5-coder:7b` | Ollama model to use. It must already be downloaded with `ollama pull`. |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Address of the Ollama server. |
+| `OLLAMA_NUM_CTX` | `16384` | Tokens Ollama reads per request. Ollama's own default (2048) is too small for the conversation and tool results. Larger values use more memory. |
 | `CODING_ASSISTANT_DEBUG` | off | Set to `1` to show MCP connection messages and server logs. |
 | `GROQ_MODEL` | `openai/gpt-oss-20b` | Model for the Groq provider. |
 | `GROQ_API_KEY` | none | Required only if the Groq provider is wired into the application. |

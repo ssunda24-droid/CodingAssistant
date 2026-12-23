@@ -12,17 +12,20 @@ class OllamaProvider(LLMProvider):
         self,
         model: str | None = None,
         base_url: str | None = None,
+        num_ctx: int | None = None,
     ):
         # Explicit arguments win; otherwise use OLLAMA_MODEL and
         # OLLAMA_BASE_URL, falling back to the defaults in app.settings.
         self.model = model or settings.ollama_model()
         self.base_url = (base_url or settings.ollama_base_url()).rstrip("/")
+        self.num_ctx = num_ctx or settings.ollama_num_ctx()
 
     def generate(self, messages, tools=None):
         payload = {
             "model": self.model,
             "messages": messages,
             "stream": False,
+            "options": {"num_ctx": self.num_ctx},
         }
 
         if tools:

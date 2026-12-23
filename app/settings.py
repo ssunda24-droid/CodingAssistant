@@ -12,6 +12,10 @@ from typing import TextIO
 
 DEFAULT_OLLAMA_MODEL = "qwen2.5-coder:7b"
 DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434"
+# Tokens Ollama reads per request. Ollama's own default is only 2048,
+# which the system prompt and tool descriptions nearly fill on their own,
+# and it silently drops whatever doesn't fit.
+DEFAULT_OLLAMA_NUM_CTX = 16384
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
 
 
@@ -26,6 +30,19 @@ def ollama_model() -> str:
 
 def ollama_base_url() -> str:
     return _env("OLLAMA_BASE_URL", DEFAULT_OLLAMA_BASE_URL)
+
+
+def ollama_num_ctx() -> int:
+    value = _env("OLLAMA_NUM_CTX", str(DEFAULT_OLLAMA_NUM_CTX))
+    try:
+        num_ctx = int(value)
+    except ValueError:
+        raise ValueError(
+            f"OLLAMA_NUM_CTX must be a whole number of tokens, not {value!r}."
+        ) from None
+    if num_ctx < 1:
+        raise ValueError("OLLAMA_NUM_CTX must be greater than 0.")
+    return num_ctx
 
 
 def groq_model() -> str:
