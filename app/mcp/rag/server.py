@@ -1,7 +1,6 @@
-
 from mcp.server.mcpserver import MCPServer
 
-from app.mcp.rag.retriever import retrieve_context
+from app.mcp.rag.tools import search_coding_standards as search_with_poml
 
 
 mcp = MCPServer(
@@ -15,8 +14,8 @@ mcp = MCPServer(
     description="Search the project's coding standards for guidance relevant to a question.",
 )
 def search_coding_standards(question: str) -> str:
-    """Retrieve coding standards relevant to the user's question."""
-    return retrieve_context(question)
+    """Retrieve relevant standards, wrapped in the POML prompt template."""
+    return search_with_poml(question)
 
 
 if __name__ == "__main__":

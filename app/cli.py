@@ -1,3 +1,4 @@
+import json
 
 from app.agent import Agent
 from app.providers.base import LLMProvider
@@ -232,6 +233,60 @@ def build_registry() -> ToolRegistry:
     return registry
 
 
+# Argument values longer than this are summarised, not shown in full.
+MAX_SHOWN_VALUE_CHARS = 60
+
+
+def describe_tool_call(tool_name: str, arguments) -> str:
+    """A one-line summary of a tool call, e.g. read_file(path=app/cli.py)."""
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments)
+        except json.JSONDecodeError:
+            pass
+
+    if not isinstance(arguments, dict):
+        return f"{tool_name}(...)"
+
+    parts = []
+    for name, value in arguments.items():
+        text = value if isinstance(value, str) else json.dumps(value)
+        if len(text) > MAX_SHOWN_VALUE_CHARS or "\n" in text:
+            text = f"<{len(text):,} chars>"  # e.g. a whole file's content
+        parts.append(f"{name}={text}")
+
+    return f"{tool_name}({', '.join(parts)})"
+
+
+def describe_outcome(tool_result: dict) -> str:
+    """✓, or ✗ with a short reason, for the end of a progress line."""
+    if not tool_result.get("success"):
+        return f"✗ {_first_line(tool_result.get('error', 'failed'))}"
+
+    # run_command reports a failing command (like failing tests) inside
+    # its result, while the tool call itself succeeded.
+    result = tool_result.get("result")
+    if isinstance(result, dict) and result.get("success") is False:
+        if "return_code" in result:
+            return f"✗ exit code {result['return_code']}"
+        return f"✗ {_first_line(result.get('error', 'failed'))}"
+
+    return "✓"
+
+
+def _first_line(text: str, limit: int = 100) -> str:
+    line = str(text).strip().splitlines()[0] if str(text).strip() else ""
+    return line if len(line) <= limit else line[: limit - 1] + "…"
+
+
+def show_tool_start(tool_name: str, arguments) -> None:
+    print(f"  → {describe_tool_call(tool_name, arguments)}", end="", flush=True)
+
+
+def show_tool_end(tool_name: str, tool_result: dict) -> None:
+    print(f"  {describe_outcome(tool_result)}")
+
+
 def make_provider() -> LLMProvider:
     """Create the provider chosen by CODING_ASSISTANT_PROVIDER."""
     if provider_name() == "groq":
@@ -248,7 +303,12 @@ def main():
         raise SystemExit(f"Configuration error: {error}") from None
 
     registry = build_registry()
-    agent = Agent(provider, registry)
+    agent = Agent(
+        provider,
+        registry,
+        on_tool_start=show_tool_start,
+        on_tool_end=show_tool_end,
+    )
 
     print("Welcome to CodingAssistant!")
     print(f"Model: {provider.description}")

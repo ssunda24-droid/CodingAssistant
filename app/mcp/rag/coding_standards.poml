@@ -11,9 +11,9 @@
     If the context does not answer the question, say that the project's
     retrieved standards do not specify it.
   </task>
-  <hint caption="Retrieved Coding Standards">
-    {{retrieved_context}}
-  </hint>
+  <!-- whiteSpace="pre" keeps the Markdown headings and bullet points;
+       without it POML joins the retrieved text into one paragraph. -->
+  <hint caption="Retrieved Coding Standards" whiteSpace="pre">{{retrieved_context}}</hint>
   <input>
     {{user_question}}
   </input>

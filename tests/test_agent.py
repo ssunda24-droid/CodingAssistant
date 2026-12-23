@@ -414,3 +414,57 @@ def test_older_history_makes_room_for_a_large_current_turn():
     # ...afterwards, the oldest is left out of the request to make room.
     assert "first question" not in after_tool
     assert after_tool[-1].startswith('{"success": true')
+
+
+# Progress hooks
+
+
+def test_progress_hooks_see_each_tool_call_and_full_result():
+    events = []
+    provider = ScriptedProvider(
+        tool_call("add", {"a": 1, "b": 2}),
+        tool_call("fail", {}, call_id="call_2"),
+        answer("done"),
+    )
+    agent = Agent(
+        provider,
+        make_registry(),
+        on_tool_start=lambda name, args: events.append(("start", name, args)),
+        on_tool_end=lambda name, result: events.append(("end", name, result)),
+    )
+
+    agent.run("go")
+
+    assert events == [
+        ("start", "add", {"a": 1, "b": 2}),
+        ("end", "add", {"success": True, "result": 3}),
+        ("start", "fail", {}),
+        ("end", "fail", {"success": False, "error": "disk on fire"}),
+    ]
+
+
+def test_end_hook_gets_result_before_it_is_shortened():
+    seen = []
+    provider = ScriptedProvider(tool_call("big", {}), answer("ok"))
+    Agent(
+        provider,
+        make_registry_with("big", lambda: "z" * 5_000),
+        max_tool_result_chars=100,
+        on_tool_end=lambda name, result: seen.append(result),
+    ).run("go")
+
+    assert seen == [{"success": True, "result": "z" * 5_000}]
+
+
+def test_no_progress_for_clarification_questions():
+    events = []
+    provider = ScriptedProvider(
+        tool_call("resolve_library_id", {"libraryName": "none", "query": "q"})
+    )
+    Agent(
+        provider,
+        make_registry(),
+        on_tool_start=lambda *args: events.append(args),
+    ).run("which library?")
+
+    assert events == []  # nothing actually ran

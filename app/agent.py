@@ -1,5 +1,6 @@
 import json
 import re
+from collections.abc import Callable
 from typing import Any
 
 from app.providers.base import LLMProvider
@@ -80,6 +81,11 @@ FALLBACK_RESULT_INSTRUCTIONS = (
 
 Message = dict[str, Any]
 
+# Called with the tool name and its arguments just before a tool runs.
+ToolStartHook = Callable[[str, dict], None]
+# Called with the tool name and its result ({"success": ..., ...}) after.
+ToolEndHook = Callable[[str, dict], None]
+
 
 def _size(messages: list[Message]) -> int:
     """Approximate size of messages in characters, as the model sees them."""
@@ -102,12 +108,17 @@ class Agent:
         max_iterations: int = 10,
         max_history_chars: int = DEFAULT_MAX_HISTORY_CHARS,
         max_tool_result_chars: int = DEFAULT_MAX_TOOL_RESULT_CHARS,
+        on_tool_start: ToolStartHook | None = None,
+        on_tool_end: ToolEndHook | None = None,
     ):
         self.provider = provider
         self.tool_registry = tool_registry
         self.max_iterations = max_iterations
         self.max_history_chars = max_history_chars
         self.max_tool_result_chars = max_tool_result_chars
+        # Optional hooks so a user interface can show tool progress.
+        self.on_tool_start = on_tool_start
+        self.on_tool_end = on_tool_end
         # Each completed turn is the list of messages it added: the user's
         # message, any tool calls and results, and the final answer. Keeping
         # turns whole means trimming never separates a tool call from its
@@ -215,9 +226,7 @@ class Agent:
                         "was asked to clarify.",
                     }
                 else:
-                    tool_result = self._limit_size(
-                        self._execute_tool_call(function_data)
-                    )
+                    tool_result = self._run_with_hooks(function_data)
 
                 result_text = json.dumps(tool_result, ensure_ascii=False)
 
@@ -253,6 +262,22 @@ class Agent:
             "I reached the maximum number of tool-call iterations "
             "before completing the request. Please try again."
         )
+
+    def _run_with_hooks(self, function_data: dict) -> dict:
+        """Run a tool call, telling the progress hooks before and after."""
+        tool_name = function_data.get("name") or "(missing name)"
+        arguments = function_data.get("arguments", {})
+
+        if self.on_tool_start:
+            self.on_tool_start(tool_name, arguments)
+
+        tool_result = self._execute_tool_call(function_data)
+
+        # The hook sees the full result; only the model's copy is shortened.
+        if self.on_tool_end:
+            self.on_tool_end(tool_name, tool_result)
+
+        return self._limit_size(tool_result)
 
     def _execute_tool_call(self, function_data: dict) -> dict:
         """Run one tool call and describe the outcome for the model.

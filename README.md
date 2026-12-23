@@ -48,7 +48,7 @@ The local filesystem and coding-standards MCP servers are started over stdio whe
 - **Context7 MCP** (`@upstash/context7-mcp`) for external library documentation.
 - **Requests** for the Ollama HTTP API.
 - **Groq Python SDK** for the optional Groq provider implementation.
-- **POML** and a `.poml` template are included for prompt-building; the current coding-standards MCP server retrieves and returns context directly.
+- **POML** for the coding-standards prompt: the MCP server renders the retrieved standards through `app/mcp/rag/coding_standards.poml`, so the instructions to answer only from the project's standards reach the model with them. POML runs a bundled Node.js renderer (installed with the `poml` package).
 - **pytest** for automated tests.
 
 ## Requirements
@@ -85,7 +85,7 @@ Keep that process running, then open another terminal in the repository root and
 python -m app.cli
 ```
 
-Enter a prompt at `You:`. The assistant remembers the conversation, so you can ask follow-up questions such as "now add a docstring to it". Type `/reset` to start a new conversation, or `exit` to quit. In long sessions the oldest messages are forgotten first. The CLI uses Ollama by default; set `CODING_ASSISTANT_PROVIDER=groq` and `GROQ_API_KEY` to use Groq instead.
+Enter a prompt at `You:`. The assistant remembers the conversation, so you can ask follow-up questions such as "now add a docstring to it". While it works, each tool call is shown on its own line, such as `→ read_file(path=app/cli.py)  ✓`, with `✗` and a short reason when a call fails or a command (such as a test run) exits with an error. Type `/reset` to start a new conversation, or `exit` to quit. In long sessions the oldest messages are forgotten first. The CLI uses Ollama by default; set `CODING_ASSISTANT_PROVIDER=groq` and `GROQ_API_KEY` to use Groq instead.
 
 ## Example Prompts
 

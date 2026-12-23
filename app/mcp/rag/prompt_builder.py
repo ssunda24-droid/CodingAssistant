@@ -5,8 +5,7 @@ from poml import poml
 from app.mcp.rag.retriever import retrieve_context
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
-POML_TEMPLATE = PROJECT_ROOT / "app" / "mcp" / "rag" / "coding_standards.poml"
+POML_TEMPLATE = Path(__file__).with_name("coding_standards.poml")
 
 
 def build_rag_messages(question: str) -> list[dict[str, str]]:
