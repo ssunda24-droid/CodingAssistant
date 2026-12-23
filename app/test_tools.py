@@ -8,7 +8,19 @@ def add_numbers(a: int, b: int) -> int:
 
 def main():
     registry = ToolRegistry()
-    registry.register("add_numbers", add_numbers)
+    registry.register(
+        name="add_numbers",
+        function=add_numbers,
+        description="Add two numbers together.",
+        parameters={
+            "type": "object",
+            "properties": {
+                "a": {"type": "integer", "description": "First number."},
+                "b": {"type": "integer", "description": "Second number."},
+            },
+            "required": ["a", "b"],
+        },
+    )
 
     print("Available tools:", registry.list_tools())
     print("Tool definitions:", registry.get_tool_definitions())
